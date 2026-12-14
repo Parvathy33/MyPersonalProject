@@ -1,6 +1,7 @@
+import { ensureTables, getSql } from './_lib/db.js';
 import { calculateOrderPricing } from './_lib/pricing.js';
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Method not allowed' });
   }
@@ -29,21 +30,65 @@ export default function handler(req, res) {
   }
 
   const orderId = `VD-${Math.floor(100000 + Math.random() * 900000)}`;
-  const order = {
+  const shippingAddress = { address, city, postal };
+  const eta = pricing.shippingMethod === 'express' ? '2 Business Days' : '4–6 Business Days';
+  const createdAt = new Date().toISOString();
+
+  const sql = getSql();
+  let persisted = false;
+
+  if (sql) {
+    try {
+      await ensureTables(sql);
+      await sql`
+        INSERT INTO orders (
+          order_id,
+          customer_name,
+          customer_email,
+          shipping_address,
+          items,
+          item_count,
+          subtotal,
+          discount,
+          shipping_cost,
+          total,
+          eta,
+          created_at
+        ) VALUES (
+          ${orderId},
+          ${fullName},
+          ${email},
+          ${JSON.stringify(shippingAddress)}::jsonb,
+          ${JSON.stringify(pricing.items)}::jsonb,
+          ${pricing.itemCount},
+          ${pricing.subtotal},
+          ${pricing.discount},
+          ${pricing.shippingCost},
+          ${pricing.total},
+          ${eta},
+          ${createdAt}::timestamptz
+        )
+      `;
+      persisted = true;
+    } catch {
+      return res.status(500).json({ message: 'Unable to save order to database.' });
+    }
+  }
+
+  return res.status(201).json({
     orderId,
     status: 'confirmed',
+    persisted,
     name: fullName,
     email,
-    shippingAddress: { address, city, postal },
+    shippingAddress,
     items: pricing.items,
     itemCount: pricing.itemCount,
     subtotal: pricing.subtotal,
     discount: pricing.discount,
     shippingCost: pricing.shippingCost,
     total: pricing.total,
-    eta: pricing.shippingMethod === 'express' ? '2 Business Days' : '4–6 Business Days',
-    createdAt: new Date().toISOString(),
-  };
-
-  return res.status(201).json(order);
+    eta,
+    createdAt,
+  });
 }
