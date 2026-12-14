@@ -35,50 +35,52 @@ export default async function handler(req, res) {
   const createdAt = new Date().toISOString();
 
   const sql = getSql();
-  let persisted = false;
+  if (!sql) {
+    return res.status(503).json({
+      message: 'Database is not configured (DATABASE_URL is missing). Order was not saved.',
+    });
+  }
 
-  if (sql) {
-    try {
-      await ensureTables(sql);
-      await sql`
-        INSERT INTO orders (
-          order_id,
-          customer_name,
-          customer_email,
-          shipping_address,
-          items,
-          item_count,
-          subtotal,
-          discount,
-          shipping_cost,
-          total,
-          eta,
-          created_at
-        ) VALUES (
-          ${orderId},
-          ${fullName},
-          ${email},
-          ${JSON.stringify(shippingAddress)}::jsonb,
-          ${JSON.stringify(pricing.items)}::jsonb,
-          ${pricing.itemCount},
-          ${pricing.subtotal},
-          ${pricing.discount},
-          ${pricing.shippingCost},
-          ${pricing.total},
-          ${eta},
-          ${createdAt}::timestamptz
-        )
-      `;
-      persisted = true;
-    } catch {
-      return res.status(500).json({ message: 'Unable to save order to database.' });
-    }
+  try {
+    await ensureTables(sql);
+    await sql`
+      INSERT INTO orders (
+        order_id,
+        customer_name,
+        customer_email,
+        shipping_address,
+        items,
+        item_count,
+        subtotal,
+        discount,
+        shipping_cost,
+        total,
+        eta,
+        created_at
+      ) VALUES (
+        ${orderId},
+        ${fullName},
+        ${email},
+        ${JSON.stringify(shippingAddress)}::jsonb,
+        ${JSON.stringify(pricing.items)}::jsonb,
+        ${pricing.itemCount},
+        ${pricing.subtotal},
+        ${pricing.discount},
+        ${pricing.shippingCost},
+        ${pricing.total},
+        ${eta},
+        ${createdAt}::timestamptz
+      )
+    `;
+  } catch (err) {
+    console.error('Failed to save order:', err);
+    return res.status(500).json({ message: 'Unable to save order to database.' });
   }
 
   return res.status(201).json({
     orderId,
     status: 'confirmed',
-    persisted,
+    persisted: true,
     name: fullName,
     email,
     shippingAddress,

@@ -62,6 +62,10 @@ export default function CheckoutModal({ isOpen, onClose }) {
           quantity,
         })),
       });
+      if (order?.persisted === false) {
+        setError('Order was not saved to the database. Please check DATABASE_URL.');
+        return;
+      }
       setOrderComplete(order);
       clearCart();
     } catch (err) {

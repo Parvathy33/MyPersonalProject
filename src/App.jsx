@@ -87,7 +87,11 @@ function Storefront() {
     setNewsletterLoading(true);
     setNewsletterError('');
     try {
-      await subscribeNewsletter(newsletterEmail);
+      const result = await subscribeNewsletter(newsletterEmail);
+      if (result?.persisted === false) {
+        setNewsletterError('Subscription was not saved to the database. Please check DATABASE_URL.');
+        return;
+      }
       setNewsletterJoined(true);
       setNewsletterEmail('');
     } catch (err) {

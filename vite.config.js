@@ -20,18 +20,25 @@ function readJsonBody(req) {
   });
 }
 
+function syncEnv(mode) {
+  const env = loadEnv(mode, process.cwd(), '');
+  for (const [key, value] of Object.entries(env)) {
+    if (!process.env[key] && value) {
+      process.env[key] = value;
+    }
+  }
+}
+
 function vercelApiDevPlugin() {
   return {
     name: 'vercel-api-dev',
     configureServer(server) {
-      const env = loadEnv(server.config.mode, process.cwd(), '');
-      for (const [key, value] of Object.entries(env)) {
-        if (!(key in process.env)) {
-          process.env[key] = value;
-        }
-      }
+      syncEnv(server.config.mode);
 
       server.middlewares.use('/api', async (req, res, next) => {
+        if (!process.env.DATABASE_URL) {
+          syncEnv(server.config.mode);
+        }
         const url = new URL(req.url || '/', 'http://localhost');
         const route = url.pathname.replace(/^\/+|\/+$/g, '');
 

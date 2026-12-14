@@ -11,25 +11,27 @@ export default async function handler(req, res) {
   }
 
   const sql = getSql();
-  let persisted = false;
+  if (!sql) {
+    return res.status(503).json({
+      message: 'Database is not configured (DATABASE_URL is missing). Subscription was not saved.',
+    });
+  }
 
-  if (sql) {
-    try {
-      await ensureTables(sql);
-      await sql`
-        INSERT INTO newsletter_subscribers (email, promo_code)
-        VALUES (${email}, 'WELCOME10')
-        ON CONFLICT (email) DO NOTHING
-      `;
-      persisted = true;
-    } catch {
-      return res.status(500).json({ message: 'Unable to save subscription to database.' });
-    }
+  try {
+    await ensureTables(sql);
+    await sql`
+      INSERT INTO newsletter_subscribers (email, promo_code)
+      VALUES (${email}, 'WELCOME10')
+      ON CONFLICT (email) DO NOTHING
+    `;
+  } catch (err) {
+    console.error('Failed to save newsletter subscription:', err);
+    return res.status(500).json({ message: 'Unable to save subscription to database.' });
   }
 
   return res.status(201).json({
     subscribed: true,
-    persisted,
+    persisted: true,
     email,
     promoCode: 'WELCOME10',
   });
