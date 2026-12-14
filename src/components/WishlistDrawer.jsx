@@ -1,14 +1,13 @@
 import React from 'react';
 import { Heart, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { PRODUCTS } from '../data/products';
 
 export default function WishlistDrawer({ isOpen, onClose, onSelectProduct }) {
-  const { wishlist, toggleWishlist, addToCart } = useStore();
+  const { products, wishlist, toggleWishlist, addToCart } = useStore();
 
   if (!isOpen) return null;
 
-  const savedProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));
+  const savedProducts = products.filter((p) => wishlist.includes(p.id));
 
   return (
     <div className="backdrop" role="dialog" aria-modal="true" aria-label="Saved Wishlist" onClick={onClose}>

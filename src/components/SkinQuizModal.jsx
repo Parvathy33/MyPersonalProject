@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { ArrowRight, RotateCcw, Sparkles, X } from 'lucide-react';
-import { PRODUCTS } from '../data/products';
 import { useStore } from '../context/StoreContext';
 
 const QUESTIONS = [
@@ -34,7 +33,7 @@ const QUESTIONS = [
 ];
 
 export default function SkinQuizModal({ isOpen, onClose, onSelectProduct }) {
-  const { addToCart } = useStore();
+  const { products, addToCart } = useStore();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
 
@@ -64,7 +63,7 @@ export default function SkinQuizModal({ isOpen, onClose, onSelectProduct }) {
       pickedIds.add('mineral-setting-veil');
     }
 
-    return PRODUCTS.filter((p) => pickedIds.has(p.id)).slice(0, 3);
+    return products.filter((p) => pickedIds.has(p.id)).slice(0, 3);
   };
 
   const handleChoose = (optionId) => {

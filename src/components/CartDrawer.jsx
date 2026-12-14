@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { ArrowRight, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { FREE_SHIPPING_THRESHOLD, useStore } from '../context/StoreContext';
-import { PRODUCTS } from '../data/products';
 
 export default function CartDrawer({ isOpen, onClose, onCheckout }) {
   const {
+    products,
     cart,
     totals,
     promoCode,
     promoError,
+    promoLoading,
     addToCart,
     updateCartQty,
     removeFromCart,
@@ -19,13 +20,13 @@ export default function CartDrawer({ isOpen, onClose, onCheckout }) {
 
   if (!isOpen) return null;
 
-  const upsellItems = PRODUCTS.filter(
+  const upsellItems = products.filter(
     (p) => !cart.some((c) => c.productId === p.id)
   ).slice(0, 2);
 
-  const handlePromoSubmit = (e) => {
+  const handlePromoSubmit = async (e) => {
     e.preventDefault();
-    if (applyPromoCode(promoInput)) {
+    if (await applyPromoCode(promoInput)) {
       setPromoInput('');
     }
   };
@@ -236,8 +237,8 @@ export default function CartDrawer({ isOpen, onClose, onCheckout }) {
                   value={promoInput}
                   onChange={(e) => setPromoInput(e.target.value)}
                 />
-                <button type="submit" className="btn btn-outline btn-sm">
-                  Apply
+                <button type="submit" className="btn btn-outline btn-sm" disabled={promoLoading}>
+                  {promoLoading ? 'Checking...' : 'Apply'}
                 </button>
               </form>
             )}

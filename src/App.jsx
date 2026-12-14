@@ -7,8 +7,8 @@ import {
   Leaf,
   Sparkles,
 } from 'lucide-react';
-import { StoreProvider } from './context/StoreContext';
-import { CONCERN_FILTERS, PRODUCTS } from './data/products';
+import { StoreProvider, useStore } from './context/StoreContext';
+import { subscribeNewsletter } from './api/client';
 import Header from './components/Header';
 import ProductCard from './components/ProductCard';
 import ProductModal from './components/ProductModal';
@@ -19,6 +19,7 @@ import SkinQuizModal from './components/SkinQuizModal';
 import Toast from './components/Toast';
 
 function Storefront() {
+  const { products, concerns } = useStore();
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeConcern, setActiveConcern] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
@@ -31,11 +32,13 @@ function Storefront() {
   const [quizOpen, setQuizOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterJoined, setNewsletterJoined] = useState(false);
+  const [newsletterLoading, setNewsletterLoading] = useState(false);
+  const [newsletterError, setNewsletterError] = useState('');
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const list = PRODUCTS.filter((product) => {
+    const list = products.filter((product) => {
       if (activeCategory === 'skincare' && product.category !== 'skincare') return false;
       if (activeCategory === 'makeup' && product.category !== 'makeup') return false;
       if (activeCategory === 'bestsellers' && !product.isBestseller) return false;
@@ -70,7 +73,7 @@ function Storefront() {
       return [...list].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount);
     }
     return list;
-  }, [activeCategory, activeConcern, sortBy, searchQuery]);
+  }, [products, activeCategory, activeConcern, sortBy, searchQuery]);
 
   const scrollToCatalog = (categoryId) => {
     if (categoryId) setActiveCategory(categoryId);
@@ -78,11 +81,20 @@ function Storefront() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNewsletterSubmit = (e) => {
+  const handleNewsletterSubmit = async (e) => {
     e.preventDefault();
     if (!newsletterEmail.trim()) return;
-    setNewsletterJoined(true);
-    setNewsletterEmail('');
+    setNewsletterLoading(true);
+    setNewsletterError('');
+    try {
+      await subscribeNewsletter(newsletterEmail);
+      setNewsletterJoined(true);
+      setNewsletterEmail('');
+    } catch (err) {
+      setNewsletterError(err.message || 'Unable to subscribe right now.');
+    } finally {
+      setNewsletterLoading(false);
+    }
   };
 
   return (
@@ -234,7 +246,7 @@ function Storefront() {
               <h2 className="section-title">Skincare &amp; Clean Color Essentials</h2>
             </div>
             <span style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-              Showing {filteredProducts.length} of {PRODUCTS.length} formulas
+              Showing {filteredProducts.length} of {products.length} formulas
             </span>
           </div>
 
@@ -280,7 +292,7 @@ function Storefront() {
             </div>
 
             <div className="concern-pills" aria-label="Filter by skin or makeup concern">
-              {CONCERN_FILTERS.map((concern) => (
+              {concerns.map((concern) => (
                 <button
                   key={concern.id}
                   type="button"
@@ -449,28 +461,35 @@ function Storefront() {
                   Welcome to the atelier — use code <strong>WELCOME10</strong> at checkout.
                 </div>
               ) : (
-                <form onSubmit={handleNewsletterSubmit} style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    type="email"
-                    required
-                    placeholder="you@domain.com"
-                    value={newsletterEmail}
-                    onChange={(e) => setNewsletterEmail(e.target.value)}
-                    style={{
-                      flex: 1,
-                      height: 40,
-                      padding: '0 14px',
-                      borderRadius: 'var(--radius-pill)',
-                      border: '1px solid rgba(255,255,255,0.22)',
-                      background: 'rgba(255,255,255,0.08)',
-                      color: '#fff',
-                      fontSize: '0.84rem',
-                    }}
-                  />
-                  <button type="submit" className="btn btn-accent btn-sm">
-                    Join
-                  </button>
-                </form>
+                <>
+                  <form onSubmit={handleNewsletterSubmit} style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="email"
+                      required
+                      placeholder="you@domain.com"
+                      value={newsletterEmail}
+                      onChange={(e) => setNewsletterEmail(e.target.value)}
+                      style={{
+                        flex: 1,
+                        height: 40,
+                        padding: '0 14px',
+                        borderRadius: 'var(--radius-pill)',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                        background: 'rgba(255,255,255,0.08)',
+                        color: '#fff',
+                        fontSize: '0.84rem',
+                      }}
+                    />
+                    <button type="submit" className="btn btn-accent btn-sm" disabled={newsletterLoading}>
+                      {newsletterLoading ? '...' : 'Join'}
+                    </button>
+                  </form>
+                  {newsletterError && (
+                    <p style={{ fontSize: '0.76rem', color: 'var(--accent-rose)', marginTop: 8 }}>
+                      {newsletterError}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>

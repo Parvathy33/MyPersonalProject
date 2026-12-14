@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { CheckCircle2, CreditCard, Lock, Truck, X } from 'lucide-react';
+import { submitOrder } from '../api/client';
 import { useStore } from '../context/StoreContext';
 
 export default function CheckoutModal({ isOpen, onClose }) {
-  const { cart, totals, clearCart } = useStore();
+  const { cart, totals, promoCode, clearCart } = useStore();
   const [shippingMethod, setShippingMethod] = useState('standard');
   const [orderComplete, setOrderComplete] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
@@ -30,7 +32,7 @@ export default function CheckoutModal({ isOpen, onClose }) {
     if (error) setError('');
   };
 
-  const handlePlaceOrder = (e) => {
+  const handlePlaceOrder = async (e) => {
     e.preventDefault();
     if (!form.fullName.trim() || !form.email.trim() || !form.address.trim() || !form.city.trim()) {
       setError('Please complete your name, email, and delivery address.');
@@ -41,16 +43,32 @@ export default function CheckoutModal({ isOpen, onClose }) {
       return;
     }
 
-    const orderId = `VD-${Math.floor(100000 + Math.random() * 900000)}`;
-    setOrderComplete({
-      orderId,
-      name: form.fullName,
-      email: form.email,
-      total: grandTotal,
-      itemCount: totals.itemCount,
-      eta: shippingMethod === 'express' ? '2 Business Days' : '4–6 Business Days',
-    });
-    clearCart();
+    setSubmitting(true);
+    setError('');
+    try {
+      const order = await submitOrder({
+        customer: {
+          fullName: form.fullName,
+          email: form.email,
+          address: form.address,
+          city: form.city,
+          postal: form.postal,
+        },
+        shippingMethod,
+        promoCode,
+        items: cart.map(({ productId, variantId, quantity }) => ({
+          productId,
+          variantId,
+          quantity,
+        })),
+      });
+      setOrderComplete(order);
+      clearCart();
+    } catch (err) {
+      setError(err.message || 'Could not place your order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDone = () => {
@@ -290,9 +308,9 @@ export default function CheckoutModal({ isOpen, onClose }) {
                 type="submit"
                 className="btn btn-primary"
                 style={{ width: '100%' }}
-                disabled={cart.length === 0}
+                disabled={cart.length === 0 || submitting}
               >
-                <Lock size={15} /> Complete Order · ${grandTotal}
+                <Lock size={15} /> {submitting ? 'Placing Order...' : `Complete Order · $${grandTotal}`}
               </button>
             </form>
           )}
